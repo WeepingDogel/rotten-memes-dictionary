@@ -1,7 +1,6 @@
 // 烂梗词典 · 纯前端逻辑（零依赖）—— 牛津词典风格：检索优先 + 单条词条 + 浏览/结果侧栏
 (function () {
   "use strict";
-  const DATA = window.ROT_ENTRIES || [];
   const $ = (s) => document.querySelector(s);
   const q = $("#q"), randomBtn = $("#random"), entry = $("#entry"), side = $("#side"),
         statblocks = $("#statblocks"), pillcount = $("#pillcount"), footcount = $("#footcount");
@@ -9,6 +8,7 @@
   const uniq = (a) => Array.from(new Set(a));
   const norm = (s) => (s || "").toLowerCase();
   const STATUS = { active: "在用", fading: "退潮中", dead: "已退场" };
+  const DATA = [];
 
   let query = "";
   let currentId = null;
@@ -113,8 +113,9 @@
   function select(id) { currentId = id; query = ""; q.value = ""; render(true); }
 
   // 交互
-  q.addEventListener("input", () => { query = norm(q.value); render(false); });
+  q.addEventListener("input", () => { query = norm(q.value); if (DATA.length) render(false); });
   randomBtn.addEventListener("click", () => {
+    if (!DATA.length) return;
     currentId = DATA[Math.floor(Math.random() * DATA.length)].id;
     query = ""; q.value = ""; render(true);
   });
@@ -128,9 +129,9 @@
   });
 
   // 危害分布（统计块）
-  const harmSet = uniq(DATA.flatMap((e) => e.harm_tags)).sort();
-  const catSet = uniq(DATA.map((e) => e.category)).sort();
-  (function stats() {
+  function renderStats() {
+    const harmSet = uniq(DATA.flatMap((e) => e.harm_tags)).sort();
+    const catSet = uniq(DATA.map((e) => e.category)).sort();
     const hCount = harmSet.map((h) => [h, DATA.filter((e) => e.harm_tags.includes(h)).length]).sort((a, b) => b[1] - a[1]);
     const maxH = hCount[0] ? hCount[0][1] : 1;
     const hBars = hCount.map(([h, n]) =>
@@ -146,10 +147,32 @@
         '<div class="sbox"><h4>分类分布</h4>' + cBars + "</div>" +
         '<div class="sbox"><h4>危害 ≥ 4 · 建议优先纠正</h4><ol class="top">' + (top || "<li>当前没有 ≥4</li>") + "</ol></div>" +
       "</div>";
-    statblocks.addEventListener("click", (ev) => { const b = ev.target.closest("[data-id]"); if (b) { location.hash = "#index"; select(b.dataset.id); } });
-  })();
+  }
 
-  pillcount.textContent = DATA.length;
-  footcount.textContent = DATA.length;
-  render(true); // 首屏：随机一条 + 浏览索引
+  function renderAll() {
+    pillcount.textContent = DATA.length;
+    footcount.textContent = DATA.length;
+    renderStats();
+    render(true); // 首屏：随机一条 + 浏览索引
+  }
+
+  function fail(msg) {
+    entry.innerHTML = '<p class="load-err">词条数据加载失败：' + esc(msg) + "</p>";
+    pillcount.textContent = footcount.textContent = "—";
+  }
+
+  // 数据源：data/entries.json（词条数组）
+  if (location.protocol === "file:") {
+    fail("请通过本地服务器打开（如 python3 -m http.server 8000），浏览器禁止 file:// 直接读取数据文件。");
+  } else {
+    fetch("data/entries.json", { cache: "no-cache" })
+      .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then((rows) => {
+        if (!Array.isArray(rows)) throw new Error("data/entries.json 顶层应是数组");
+        DATA.push(...rows);
+        if (!DATA.length) throw new Error("没有读到任何词条");
+        renderAll();
+      })
+      .catch((e) => fail(e.message));
+  }
 })();

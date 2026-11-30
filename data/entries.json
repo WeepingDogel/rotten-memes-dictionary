@@ -1,6 +1,4 @@
-// 烂梗词典 · 种子词条（纯前端词源）
-// 站点用法：<script src="data/entries.js"></script> 后读取 window.ROT_ENTRIES
-window.ROT_ENTRIES = [
+[
   {
     "id": "78",
     "term": "78",
@@ -2044,4 +2042,4 @@ window.ROT_ENTRIES = [
       "Claude"
     ]
   }
-];
+]
